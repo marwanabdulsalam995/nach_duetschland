@@ -1095,7 +1095,9 @@
         <div class="conj-row"><span class="conj-label">ich</span><input class="conj-input" id="c-ik" placeholder="habe"/></div>
         <div class="conj-row"><span class="conj-label">du</span><input class="conj-input" id="c-jij" placeholder="hast"/></div>
         <div class="conj-row"><span class="conj-label">er/sie/es</span><input class="conj-input" id="c-heeft" placeholder="hat"/></div>
-        <div class="conj-row"><span class="conj-label">wir/ihr/sie/Sie</span><input class="conj-input" id="c-wij" placeholder="haben"/></div>
+        <div class="conj-row"><span class="conj-label">wir</span><input class="conj-input" id="c-wij" placeholder="haben"/></div>
+          <div class="conj-row"><span class="conj-label">ihr</span><input class="conj-input" id="c-ihr" placeholder="habt"/></div>
+          <div class="conj-row"><span class="conj-label">sie/Sie</span><input class="conj-input" id="c-sie" placeholder="haben"/></div>
       </div>
     </div>
     
@@ -1110,7 +1112,7 @@
   <div class="modal" style="border-top: 3px solid var(--blue);">
     <h2 class="modal-title" style="color: var(--blue)"><i class="fas fa-search"></i> Verbundene Sätze</h2>
     <div style="font-size: 13px; text-align: center; margin-top: -1rem; margin-bottom: 1rem; color: var(--text2);">
-      Treffer für: <b id="lookup-target-token" style="color: var(--text)">â</b>
+      Treffer für: <b id="lookup-target-token" style="color: var(--text)">—</b>
     </div>
     <div id="popup-matched-sentences-container" style="max-height: 40vh; overflow-y: auto; background: var(--bg); border-radius: 10px; border: 1px solid var(--border);">
     </div>
@@ -1311,7 +1313,7 @@ async function launchApp() {
     setTimeout(() => {
       document.getElementById('loading-screen').style.display = 'none';
       document.getElementById('app').style.display = 'block';
-      setStatus('Connection issue â tap sync to retry.', true);
+      setStatus('Connection issue — tap sync to retry.', true);
     }, 2000);
   }
 }
@@ -1319,14 +1321,14 @@ async function launchApp() {
 async function syncAll() {
   setStatus('Daten werden synchronisiert...', true);
   try {
-    // vocab must complete first â conjugations need it for verb name resolution
+    // vocab must complete first — conjugations need it for verb name resolution
     await syncVocab();
     await Promise.all([syncSentences(), syncGrammar(), syncConjugations()]);
     setStatus('', false);
     toast('All set! Your data is up to date. â', 'success');
     updateHomeMetrics();
   } catch(e) {
-    setStatus('Connection issue â tap "Erneut versuchen" to retry.', true);
+    setStatus('Connection issue — tap "Erneut versuchen" to retry.', true);
     toast('Could not sync right now. Please try again.', 'error');
   }
 }
@@ -1340,8 +1342,8 @@ function updateHomeMetrics() {
 
 async function syncVocab() {
   const rows = await sheetRead(VOCAB_SHEET);
-  STATE.vocab = rows.slice(1).filter(r => r[0] || r[1]).map((r, i) => ({
-    rowIndex: i + 2,
+  STATE.vocab = rows.slice(1).map((r, i) => ({r, rowIndex: i + 2})).filter(x => x.r[0] || x.r[1]).map(({r, rowIndex}) => ({
+    rowIndex,
     id: parseInt(r[0]) || (i + 1),
     dutch: r[1] || '',
     translation: r[2] || '',
@@ -1358,8 +1360,8 @@ async function syncVocab() {
 
 async function syncSentences() {
   const rows = await sheetRead(SENTENCES_SHEET);
-  STATE.sentences = rows.slice(1).filter(r => r[0]).map((r, i) => ({
-    rowIndex: i + 2,
+  STATE.sentences = rows.slice(1).map((r, i) => ({r, rowIndex: i + 2})).filter(x => x.r[0]).map(({r, rowIndex}) => ({
+    rowIndex,
     sentence: r[0] || '',
     translation: r[1] || '',  // Column B -> Translation
     tags: r[2] || ''         // Column C -> Tags
@@ -1498,8 +1500,8 @@ function handleTableOperation(operation) {
 
 async function syncGrammar() {
   const rows = await sheetRead(GRAMMAR_SHEET);
-  STATE.grammar = rows.slice(1).filter(r => r[0]).map((r, i) => ({
-    rowIndex: i + 2,
+  STATE.grammar = rows.slice(1).map((r, i) => ({r, rowIndex: i + 2})).filter(x => x.r[0]).map(({r, rowIndex}) => ({
+    rowIndex,
     topic: r[0] || '', 
     html: r[1] || ''
   }));
@@ -1509,10 +1511,10 @@ async function syncGrammar() {
 
 async function syncConjugations() {
   const rows = await sheetRead(CONJ_SHEET);
-  const rawConjugations = rows.slice(1).filter(r => r[0] && r[1]);
+  const rawConjugations = rows.slice(1).map((r,i)=>({r,rowIndex:i+2})).filter(x=>x.r[0] && x.r[1]);
   
-  STATE.rawConjugationRows = rawConjugations.map((r, i) => ({
-    rowIndex: i + 2,
+  STATE.rawConjugationRows = rawConjugations.map(({r,rowIndex}) => ({
+    rowIndex,
     verbId: String(r[0]).trim(),
     pronoun: String(r[1]).trim().toLowerCase(),
     tense: r[2] || 'Präsens',
@@ -1520,7 +1522,7 @@ async function syncConjugations() {
   }));
 
   const grouped = {};
-  rawConjugations.forEach(r => {
+  rawConjugations.forEach(({r}) => {
     const verbId = String(r[0]).trim();
     const pronoun = String(r[1]).trim().toLowerCase();
     const tense = r[2] || 'Präsens';
@@ -1534,16 +1536,19 @@ async function syncConjugations() {
         verb: `ID ${verbId}`, 
         translation: 'Verb Paradigm',
         notes: `Tense: ${tense}`,
-        ik: 'â', jij: 'â', hij: 'â', wij: 'â', jullie: 'â', zij: 'â'
+        ik: '—', jij: '—', hij: '—', wij: '—', jullie: '—', zij: '—'
       };
     }
     
     if (pronoun === 'ich') grouped[compositeKey].ik = conjValue;
     else if (pronoun === 'du') grouped[compositeKey].jij = conjValue;
     else if (pronoun === 'er/sie/es') grouped[compositeKey].hij = conjValue;
-    else if (pronoun.includes('wir') || pronoun.includes('ihr') || pronoun.includes('sie')) {
+    else if (pronoun === 'wir') grouped[compositeKey].wij = conjValue;
+    else if (pronoun === 'ihr') grouped[compositeKey].jullie = conjValue;
+    else if (pronoun === 'sie' || pronoun === 'sie/sie') grouped[compositeKey].zij = conjValue;
+    else if (pronoun.includes('wir') && pronoun.includes('ihr')) {
+      // Legacy combined row: cannot reliably infer the distinct 'ihr' form.
       grouped[compositeKey].wij = conjValue;
-      grouped[compositeKey].jullie = conjValue;
       grouped[compositeKey].zij = conjValue;
     }
   });
@@ -1570,17 +1575,20 @@ async function sheetRead(sheetName) {
 
 async function sheetAppend(sheetName, values) {
   const url = `${WEB_APP_URL}?action=append&sheet=${encodeURIComponent(sheetName)}`;
-  await fetch(url, { method: 'POST', body: JSON.stringify({ values: values }) });
+  const res = await fetch(url, { method: 'POST', body: JSON.stringify({ values: values }) });
+  if (!res.ok) throw new Error('Google Sheets write failed: ' + res.status);
 }
 
 async function sheetUpdate(sheetName, rowIndex, values) {
   const url = `${WEB_APP_URL}?action=update&sheet=${encodeURIComponent(sheetName)}&rowIndex=${rowIndex}`;
-  await fetch(url, { method: 'POST', body: JSON.stringify({ values: values }) });
+  const res = await fetch(url, { method: 'POST', body: JSON.stringify({ values: values }) });
+  if (!res.ok) throw new Error('Google Sheets write failed: ' + res.status);
 }
 
 async function sheetDeleteRow(sheetName, rowIndex) {
   const url = `${WEB_APP_URL}?action=delete&sheet=${encodeURIComponent(sheetName)}&rowIndex=${rowIndex}`;
-  await fetch(url, { method: 'POST' });
+  const res = await fetch(url, { method: 'POST' });
+  if (!res.ok) throw new Error('Google Sheets delete failed: ' + res.status);
 }
 
 function getWordTypeClass(type) {
@@ -1738,7 +1746,7 @@ function lookupConjugationSentences(conj) {
     conj.hij,
     conj.jullie
   ]
-  .filter(v => v && v !== 'â')
+  .filter(v => v && v !== '—')
   .map(v => v.toLowerCase().trim());
 
   const matches = STATE.sentences.filter(s => {
@@ -1907,22 +1915,25 @@ function renderConjugations() {
 
         <div class="conj-vertical-item">
           <span class="conj-v-pronoun">ich</span>
-          <span class="conj-v-word">${esc(c.ik || 'â')}</span>
+          <span class="conj-v-word">${esc(c.ik || '—')}</span>
         </div>
 
         <div class="conj-vertical-item">
           <span class="conj-v-pronoun">du</span>
-          <span class="conj-v-word">${esc(c.jij || 'â')}</span>
+          <span class="conj-v-word">${esc(c.jij || '—')}</span>
         </div>
 
         <div class="conj-vertical-item">
           <span class="conj-v-pronoun">er / sie / es</span>
-          <span class="conj-v-word">${esc(c.hij || 'â')}</span>
+          <span class="conj-v-word">${esc(c.hij || '—')}</span>
         </div>
 
         <div class="conj-vertical-item">
-          <span class="conj-v-pronoun">wir / ihr / sie</span>
-          <span class="conj-v-word">${esc(c.jullie || 'â')}</span>
+          <span class="conj-v-pronoun">wir</span>
+            <span class="conj-v-word">${esc(c.wij || '—')}</span>
+          </div>
+          <div class="conj-vertical-item"><span class="conj-v-pronoun">ihr</span><span class="conj-v-word">${esc(c.jullie || '—')}</span></div>
+          <div class="conj-vertical-item"><span class="conj-v-pronoun">sie/Sie</span><span class="conj-v-word">${esc(c.zij || '—')}</span>
         </div>
 
       </div>
@@ -1973,10 +1984,12 @@ function showConjDetail(verbId, tense) {
   
   const tbody = document.getElementById('cd-table').querySelector('tbody');
   tbody.innerHTML = `
-    <tr><td>ich (I)</td><td>${esc(c.ik) || 'â'}</td></tr>
-    <tr><td>du (you)</td><td>${esc(c.jij) || 'â'}</td></tr>
-    <tr><td>er/sie/es (he/she/it)</td><td>${esc(c.hij) || 'â'}</td></tr>
-    <tr><td>wir/ihr/sie (plural)</td><td>${esc(c.jullie) || 'â'}</td></tr>
+    <tr><td>ich (I)</td><td>${esc(c.ik) || '—'}</td></tr>
+    <tr><td>du (you)</td><td>${esc(c.jij) || '—'}</td></tr>
+    <tr><td>er/sie/es (he/she/it)</td><td>${esc(c.hij) || '—'}</td></tr>
+    <tr><td>wir</td><td>${esc(c.wij) || '—'}</td></tr>
+      <tr><td>ihr</td><td>${esc(c.jullie) || '—'}</td></tr>
+      <tr><td>sie/Sie</td><td>${esc(c.zij) || '—'}</td></tr>
   `;
   
   document.getElementById('cd-edit-btn').onclick = () => { 
@@ -2004,7 +2017,7 @@ function openVocabModal(data = null) {
   document.getElementById('v-type').value = data ? data.type : 'Substantiv';
   
   let cleanArticle = data ? String(data.article).trim().toLowerCase() : '';
-  document.getElementById('v-article').value = (cleanArticle === 'de' || cleanArticle === 'het') ? cleanArticle : '';
+  document.getElementById('v-article').value = (['der', 'die', 'das'].includes(cleanArticle)) ? cleanArticle : '';
   
   document.getElementById('v-plural').value = data ? data.plural : '';
   document.getElementById('v-tag-input').value = '';
@@ -2329,10 +2342,12 @@ function openConjModal(data = null) {
     populateAvailableVerbsDropdown();
   }
   
-  document.getElementById('c-ik').value = isEdit ? (data.ik !== 'â' ? data.ik : '') : '';
-  document.getElementById('c-jij').value = isEdit ? (data.jij !== 'â' ? data.jij : '') : '';
-  document.getElementById('c-heeft').value = isEdit ? (data.hij !== 'â' ? data.hij : '') : '';
-  document.getElementById('c-wij').value = isEdit ? (data.jullie !== 'â' ? data.jullie : '') : '';
+  document.getElementById('c-ik').value = isEdit ? (data.ik !== '—' ? data.ik : '') : '';
+  document.getElementById('c-jij').value = isEdit ? (data.jij !== '—' ? data.jij : '') : '';
+  document.getElementById('c-heeft').value = isEdit ? (data.hij !== '—' ? data.hij : '') : '';
+  document.getElementById('c-wij').value = isEdit && data.wij !== '—' ? data.wij : '';
+  document.getElementById('c-ihr').value = isEdit && data.jullie !== '—' ? data.jullie : '';
+  document.getElementById('c-sie').value = isEdit && data.zij !== '—' ? data.zij : '';
   openModal('conj-modal');
 }
 
@@ -2347,29 +2362,26 @@ async function saveConjugation() {
   const jijVal = document.getElementById('c-jij').value.trim();
   const hijVal = document.getElementById('c-heeft').value.trim();
   const wijVal = document.getElementById('c-wij').value.trim();
+  const ihrVal = document.getElementById('c-ihr').value.trim();
+  const sieVal = document.getElementById('c-sie').value.trim();
   
   try {
     setStatus('Konjugation wird gespeichert...', true);
     
     const isEditing = !!editingId;
     
-    if (isEditing) {
-      // Update existing rows for this verbId + tense combo
-      const pronounMap = { 'ich': ikVal, 'du': jijVal, 'er/sie/es': hijVal, 'wir/ihr/sie': wijVal };
-      const existingRows = STATE.rawConjugationRows.filter(
-        r => String(r.verbId) === String(verbIdStr) && String(r.tense) === String(targetTense)
-      );
-      for (const row of existingRows) {
-        const newVal = pronounMap[row.pronoun] ?? row.value;
-        await sheetUpdate(CONJ_SHEET, row.rowIndex, [verbIdStr, row.pronoun, targetTense, newVal]);
+      const pronounMap = { 'ich': ikVal, 'du': jijVal, 'er/sie/es': hijVal,
+        'wir': wijVal, 'ihr': ihrVal, 'sie/Sie': sieVal };
+      if (isEditing) {
+        // Remove old 4-row or 6-row representation, then save a normalized six-row set.
+        const oldRows = STATE.rawConjugationRows
+          .filter(r => String(r.verbId) === String(verbIdStr) && String(r.tense) === String(targetTense))
+          .map(r => r.rowIndex).sort((a,b) => b-a);
+        for (const rowIndex of oldRows) await sheetDeleteRow(CONJ_SHEET, rowIndex);
       }
-    } else {
-      await sheetAppend(CONJ_SHEET, [verbIdStr, 'ich', targetTense, ikVal]);
-      await sheetAppend(CONJ_SHEET, [verbIdStr, 'du', targetTense, jijVal]);
-      await sheetAppend(CONJ_SHEET, [verbIdStr, 'er/sie/es', targetTense, hijVal]);
-      await sheetAppend(CONJ_SHEET, [verbIdStr, 'wir/ihr/sie', targetTense, wijVal]);
-    }
-    
+      for (const [pronoun, value] of Object.entries(pronounMap)) {
+        await sheetAppend(CONJ_SHEET, [verbIdStr, pronoun, targetTense, value]);
+      }
     closeModal('conj-modal');
     toast(isEditing ? 'Conjugation updated â' : 'Conjugation saved â', 'success');
     await syncConjugations(); updateHomeMetrics();
@@ -2399,21 +2411,21 @@ function speak(text) {
 function speakConjugationSet(conj) {
   const lines = [];
 
-  if (conj.ik && conj.ik !== 'â') {
+  if (conj.ik && conj.ik !== '—') {
     lines.push(`ich ${conj.ik}`);
   }
 
-  if (conj.jij && conj.jij !== 'â') {
+  if (conj.jij && conj.jij !== '—') {
     lines.push(`du ${conj.jij}`);
   }
 
-  if (conj.hij && conj.hij !== 'â') {
+  if (conj.hij && conj.hij !== '—') {
     lines.push(`er ${conj.hij}`);
   }
 
-  if (conj.jullie && conj.jullie !== 'â') {
-    lines.push(`wir ${conj.jullie}`);
-  }
+  if (conj.wij && conj.wij !== '—') lines.push(`wir ${conj.wij}`);
+  if (conj.jullie && conj.jullie !== '—') lines.push(`ihr ${conj.jullie}`);
+  if (conj.zij && conj.zij !== '—') lines.push(`sie ${conj.zij}`);
 
   const utterance = new SpeechSynthesisUtterance(lines.join('. '));
   utterance.lang = 'de-DE';
@@ -2700,7 +2712,7 @@ function applyAnswerBoxMode(){
   const mode = PRACTICE.mode;
   if(mode==='conj_english_full'){
     ta.style.minHeight='140px'; ta.style.maxHeight='260px';
-    ta.setAttribute('placeholder','Alle Formen eingeben, eine pro Zeile:\nich …\ndu …\ner/sie/es …\nwir/ihr/sie …');
+    ta.setAttribute('placeholder','Nur die Verbformen eingeben, eine pro Zeile:\nich …\ndu …\ner/sie/es …\nwir …\nihr …\nsie/Sie …');
   } else if(mode.includes('_word_')||mode==='listen_word_dutch'||mode==='conj_pronoun_dutch'){
     ta.style.minHeight='54px'; ta.style.maxHeight='90px';
     ta.setAttribute('placeholder','Antwort eingeben… (Enter = Prüfen)');
@@ -2773,7 +2785,7 @@ function buildPracticeItem(){
     PRACTICE.current={type:'vocab',data:v,allDupes:dupes};
     PRACTICE.expected=v.translation;
     const art=String(v.article||'').trim().toLowerCase();
-    const dutch=(art==='de'||art==='het')?art+' '+v.dutch:v.dutch;
+    const dutch=(['der','die','das'].includes(art))?art+' '+v.dutch:v.dutch;
     const hint=dupes.length>1?' ('+(dupes.indexOf(v)+1)+' of '+dupes.length+' meanings)':'';
     setPracticePrompt('Dutch \u2192 English',dutch+hint,'Schreibe die englische Bedeutung.','fa-book');
   }
@@ -2789,15 +2801,15 @@ function buildPracticeItem(){
     if(!c){setPracticePrompt('Keine Daten','Zuerst Konjugationen hinzufügen.','','fa-circle-info');return;}
     PRACTICE.current={type:'conj_full',data:c};
     PRACTICE.expected=c;
-    setPracticePrompt('Englisch \u2192 Konjugation (alle Formen)','"'+c.translation+'" ('+c.tense+')','Alle Formen eingeben, eine pro Zeile: ich / du / er,sie,es / wir,ihr,sie','fa-table-list');
+    setPracticePrompt('Englisch \u2192 Konjugation (alle Formen)','"'+c.translation+'" ('+c.tense+')','Nur Verbformen, je eine Zeile: ich / du / er,sie,es / wir / ihr / sie,S ie'.replace('S ie','Sie'),'fa-table-list');
   }
   else if(mode==='conj_pronoun_dutch'){
     const c=pickRandom(getConjPool());
     if(!c){setPracticePrompt('Keine Daten','Zuerst Konjugationen hinzufügen.','','fa-circle-info');return;}
     const slots=[
       {label:'ich',key:'ik'},{label:'du',key:'jij'},
-      {label:'er/sie/es',key:'hij'},{label:'wir/ihr/sie',key:'jullie'}
-    ].filter(function(s){return c[s.key]&&c[s.key]!=='\u2013';});
+      {label:'er/sie/es',key:'hij'},{label:'wir',key:'wij'},{label:'ihr',key:'jullie'},{label:'sie/Sie',key:'zij'}
+    ].filter(function(s){return c[s.key]&&c[s.key]!=='—'&&c[s.key]!=='\u2013';});
     if(!slots.length){setPracticePrompt('Keine Daten','Keine Konjugationsformen gefunden.','','fa-circle-info');return;}
     const slot=pickRandom(slots);
     PRACTICE.current={type:'conj_single',data:c,slot:slot};
@@ -2835,16 +2847,17 @@ function practiceReveal(){
   if(!PRACTICE.current) return;
   if(PRACTICE.mode==='conj_english_full'){
     const c=PRACTICE.current.data;
-    showPracticeFeedback('neutral','Answer:<br><b>ich</b> '+pEsc(c.ik)+' \u2022 <b>du</b> '+pEsc(c.jij)+' \u2022 <b>er/sie/es</b> '+pEsc(c.hij)+' \u2022 <b>wir/ihr/sie</b> '+pEsc(c.jullie));
+    showPracticeFeedback('neutral','Answer:<br><b>ich</b> '+pEsc(c.ik)+' \u2022 <b>du</b> '+pEsc(c.jij)+' \u2022 <b>er/sie/es</b> '+pEsc(c.hij)+' \u2022 <b>wir</b> '+pEsc(c.wij)+' \u2022 <b>ihr</b> '+pEsc(c.jullie)+' \u2022 <b>sie/Sie</b> '+pEsc(c.zij));
   } else {
     showPracticeFeedback('neutral','Antwort: <b>'+pEsc(PRACTICE.expected||'')+'</b>');
   }
 }
 
 function practiceCheck(){
-  if(!PRACTICE.current) return;
+  if(!PRACTICE.current || PRACTICE.checked) return;
   const mode=PRACTICE.mode;
   const answerRaw=(document.getElementById('practice-answer')||{}).value||'';
+  if(!answerRaw.trim()){ showPracticeFeedback('neutral','Bitte zuerst eine Antwort eingeben.'); return; }
   if(mode==='conj_english_full') checkConjugationFull(answerRaw);
   else if(mode==='see_dutch_word_english') checkDutchToEnglish(answerRaw);
   else checkStandard(answerRaw);
@@ -2871,7 +2884,7 @@ function checkStandard(answerRaw){
       const art=String(v.article||'').trim().toLowerCase();
       const hasArticle=(art==='der'||art==='die'||art==='das');
       const answerParts=answer.split(' ');
-      const answerArticle=(['de','het'].includes(answerParts[0]))?answerParts[0]:'';
+      const answerArticle=(['der','die','das'].includes(answerParts[0]))?answerParts[0]:'';
       const answerWord=answerArticle?answerParts.slice(1).join(' '):answer;
       const correctWord=normalizeAnswer(v.dutch);
       if(hasArticle&&answerWord===correctWord&&answerArticle&&answerArticle!==art){
@@ -2914,8 +2927,10 @@ function checkConjugationFull(answerRaw){
     {label:'ich',key:'ik',val:c.ik},
     {label:'du',key:'jij',val:c.jij},
     {label:'er/sie/es',key:'hij',val:c.hij},
-    {label:'wir/ihr/sie',key:'jullie',val:c.jullie}
-  ].filter(function(e){return e.val&&e.val!=='\u2013';});
+    {label:'wir',key:'wij',val:c.wij},
+    {label:'ihr',key:'jullie',val:c.jullie},
+    {label:'sie/Sie',key:'zij',val:c.zij}
+  ].filter(function(e){return e.val && e.val!=='—' && e.val!=='\u2013';});
   let allCorrect=true;
   const resultLines=[];
   expected.forEach(function(exp,i){
